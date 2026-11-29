@@ -1,4 +1,4 @@
-package br.caio.delivery.app
+package br.caio.delivery.app.presentation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun RestaurantListDetailScreen(
-    state: DeliveryUiState,
+    state: RestaurantListUiState,
     actions: DeliveryActions,
     navigationActions: WideNavigationActions,
 ) {
@@ -26,11 +26,11 @@ fun RestaurantListDetailScreen(
 
     Row(modifier = Modifier.fillMaxSize()) {
         RestaurantListScreen(
-            restaurants = state.restaurants,
-            query = state.query,
+            state = state,
             actions =
                 RestaurantListActions(
                     onQueryChange = actions.onQueryChange,
+                    onRetry = actions.onRetry,
                     onRestaurantClick = actions.onRestaurantSelected,
                     onCreateRestaurant = navigationActions.onCreateRestaurant,
                 ),

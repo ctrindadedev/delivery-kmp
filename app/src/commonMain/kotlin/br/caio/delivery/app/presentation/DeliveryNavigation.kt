@@ -1,11 +1,13 @@
-package br.caio.delivery.app
+package br.caio.delivery.app.presentation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -14,7 +16,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import br.caio.delivery.dominio.MenuItemId
-import br.caio.delivery.dominio.Restaurant
 import br.caio.delivery.dominio.RestaurantId
 import kotlinx.serialization.Serializable
 
@@ -45,17 +46,12 @@ data class MenuItemEditRoute(
     val menuItemId: String,
 )
 
-data class DeliveryUiState(
-    val restaurants: List<Restaurant>,
-    val query: String,
-    val selectedRestaurantId: RestaurantId?,
-)
-
 data class DeliveryActions(
     val onQueryChange: (String) -> Unit,
+    val onRetry: () -> Unit,
     val onRestaurantSelected: (RestaurantId) -> Unit,
-    val onSaveRestaurant: (RestaurantId?, String) -> Unit,
-    val onSaveMenuItem: (RestaurantId, MenuItemId?, MenuItemDraft) -> Unit,
+    val onSaveRestaurant: suspend (RestaurantId?, String) -> Unit,
+    val onSaveMenuItem: suspend (RestaurantId, MenuItemId?, MenuItemDraft) -> Unit,
 )
 
 data class WideNavigationActions(
@@ -67,34 +63,38 @@ data class WideNavigationActions(
 
 @Composable
 fun DeliveryNavigation(
-    state: DeliveryUiState,
+    state: State<RestaurantListUiState>,
     actions: DeliveryActions,
     largo: Boolean,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
+    val wide = rememberUpdatedState(largo)
+    val currentActions = rememberUpdatedState(actions)
     NavHost(
         navController = navController,
         startDestination = RestaurantListRoute,
         modifier = modifier,
     ) {
-        restaurantListDestination(state, actions, largo, navController)
-        restaurantDetailDestination(state.restaurants, navController)
-        restaurantFormDestinations(state.restaurants, actions, navController)
-        menuItemFormDestinations(state.restaurants, actions, navController)
+        restaurantListDestination(state, currentActions, wide, navController)
+        restaurantDetailDestination(state, navController)
+        restaurantFormDestinations(state, currentActions, navController)
+        menuItemFormDestinations(state, currentActions, navController)
     }
 }
 
 private fun NavGraphBuilder.restaurantListDestination(
-    state: DeliveryUiState,
-    actions: DeliveryActions,
-    largo: Boolean,
+    state: State<RestaurantListUiState>,
+    currentActions: State<DeliveryActions>,
+    wide: State<Boolean>,
     navController: NavHostController,
 ) {
     composable<RestaurantListRoute> {
-        if (largo) {
+        val uiState = state.value
+        val actions = currentActions.value
+        if (wide.value) {
             RestaurantListDetailScreen(
-                state = state,
+                state = uiState,
                 actions = actions,
                 navigationActions =
                     WideNavigationActions(
@@ -114,11 +114,11 @@ private fun NavGraphBuilder.restaurantListDestination(
             )
         } else {
             RestaurantListScreen(
-                restaurants = state.restaurants,
-                query = state.query,
+                state = uiState,
                 actions =
                     RestaurantListActions(
                         onQueryChange = actions.onQueryChange,
+                        onRetry = actions.onRetry,
                         onRestaurantClick = { restaurantId ->
                             navController.navigate(RestaurantDetailRoute(restaurantId.asRouteValue()))
                         },
@@ -130,7 +130,7 @@ private fun NavGraphBuilder.restaurantListDestination(
 }
 
 private fun NavGraphBuilder.restaurantDetailDestination(
-    restaurants: List<Restaurant>,
+    state: State<RestaurantListUiState>,
     navController: NavHostController,
 ) {
     composable<RestaurantDetailRoute>(
@@ -139,7 +139,7 @@ private fun NavGraphBuilder.restaurantDetailDestination(
         val route = entry.toRoute<RestaurantDetailRoute>()
         val restaurantId = route.restaurantId.toRestaurantIdOrNull()
         RestaurantDetailScreen(
-            restaurant = restaurants.firstOrNull { it.id == restaurantId },
+            restaurant = state.value.restaurants.firstOrNull { it.id == restaurantId },
             actions =
                 RestaurantDetailActions(
                     onBack = { navController.popBackStack() },
@@ -162,22 +162,23 @@ private fun NavGraphBuilder.restaurantDetailDestination(
 }
 
 private fun NavGraphBuilder.restaurantFormDestinations(
-    restaurants: List<Restaurant>,
-    actions: DeliveryActions,
+    state: State<RestaurantListUiState>,
+    actions: State<DeliveryActions>,
     navController: NavHostController,
 ) {
     composable<RestaurantCreateRoute> {
         RestaurantFormRoute(
-            onSubmit = { name -> actions.onSaveRestaurant(null, name) },
+            onSubmit = { name -> actions.value.onSaveRestaurant(null, name) },
             onBack = { navController.popBackStack() },
         )
     }
     composable<RestaurantEditRoute> { entry ->
         val route = entry.toRoute<RestaurantEditRoute>()
         val restaurantId = route.restaurantId.toRestaurantIdOrNull()
+        val restaurant = state.value.restaurants.firstOrNull { it.id == restaurantId }
         RestaurantFormRoute(
-            initialName = restaurants.firstOrNull { it.id == restaurantId }?.nome.orEmpty(),
-            onSubmit = { name -> restaurantId?.let { actions.onSaveRestaurant(it, name) } },
+            initialName = restaurant?.nome.orEmpty(),
+            onSubmit = { name -> restaurantId?.let { actions.value.onSaveRestaurant(it, name) } },
             onBack = { navController.popBackStack() },
             submitAvailable = restaurantId != null,
             editing = true,
@@ -187,32 +188,25 @@ private fun NavGraphBuilder.restaurantFormDestinations(
 
 @Composable
 private fun RestaurantFormRoute(
-    onSubmit: (String) -> Unit,
+    onSubmit: suspend (String) -> Unit,
     onBack: () -> Unit,
     initialName: String = "",
     submitAvailable: Boolean = true,
     editing: Boolean = false,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var nameTouched by rememberSaveable { mutableStateOf(false) }
-    val validation = validateRestaurantForm(name)
+    val formViewModel =
+        viewModel { RestaurantFormViewModel(createSavedStateHandle(), initialName, submitAvailable, editing) }
+    val state by formViewModel.uiState.collectAsStateWithLifecycle()
+    val submission = rememberFormSubmission()
     RestaurantFormScreen(
-        state =
-            RestaurantFormState(
-                name = name,
-                nameError = validation.nameError.takeIf { nameTouched },
-                submitEnabled = submitAvailable && validation.isValid,
-                editing = editing,
-            ),
+        state = state.copy(submitEnabled = state.submitEnabled && !submission.saving, submitError = submission.error),
         actions =
             RestaurantFormActions(
-                onNameChange = {
-                    name = it
-                    nameTouched = true
-                },
+                onNameChange = formViewModel::updateName,
                 onSubmit = {
-                    onSubmit(name.trim())
-                    onBack()
+                    formViewModel.nameToSave()?.let {
+                        submission.save(onBack) { onSubmit(it) }
+                    }
                 },
                 onBack = onBack,
             ),
@@ -220,14 +214,14 @@ private fun RestaurantFormRoute(
 }
 
 private fun NavGraphBuilder.menuItemFormDestinations(
-    restaurants: List<Restaurant>,
-    actions: DeliveryActions,
+    state: State<RestaurantListUiState>,
+    actions: State<DeliveryActions>,
     navController: NavHostController,
 ) {
     composable<MenuItemCreateRoute> { entry ->
         val restaurantId = entry.toRoute<MenuItemCreateRoute>().restaurantId.toRestaurantIdOrNull()
         MenuItemFormRoute(
-            onSubmit = { draft -> restaurantId?.let { actions.onSaveMenuItem(it, null, draft) } },
+            onSubmit = { draft -> restaurantId?.let { actions.value.onSaveMenuItem(it, null, draft) } },
             onBack = { navController.popBackStack() },
             submitAvailable = restaurantId != null,
         )
@@ -236,12 +230,13 @@ private fun NavGraphBuilder.menuItemFormDestinations(
         val route = entry.toRoute<MenuItemEditRoute>()
         val restaurantId = route.restaurantId.toRestaurantIdOrNull()
         val menuItemId = route.menuItemId.toMenuItemIdOrNull()
-        val item = restaurants.firstOrNull { it.id == restaurantId }?.itens?.firstOrNull { it.id == menuItemId }
+        val restaurant = state.value.restaurants.firstOrNull { it.id == restaurantId }
+        val item = restaurant?.itens?.firstOrNull { it.id == menuItemId }
         MenuItemFormRoute(
             initialDraft = item?.toDraft() ?: MenuItemDraft(),
             onSubmit = { draft ->
                 if (restaurantId != null && menuItemId != null) {
-                    actions.onSaveMenuItem(restaurantId, menuItemId, draft)
+                    actions.value.onSaveMenuItem(restaurantId, menuItemId, draft)
                 }
             },
             onBack = { navController.popBackStack() },
@@ -253,49 +248,28 @@ private fun NavGraphBuilder.menuItemFormDestinations(
 
 @Composable
 private fun MenuItemFormRoute(
-    onSubmit: (MenuItemDraft) -> Unit,
+    onSubmit: suspend (MenuItemDraft) -> Unit,
     onBack: () -> Unit,
     submitAvailable: Boolean,
     initialDraft: MenuItemDraft = MenuItemDraft(),
     editing: Boolean = false,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialDraft.name) }
-    var description by rememberSaveable { mutableStateOf(initialDraft.description) }
-    var price by rememberSaveable { mutableStateOf(initialDraft.price) }
-    var available by rememberSaveable { mutableStateOf(initialDraft.available) }
-    var nameTouched by rememberSaveable { mutableStateOf(false) }
-    var descriptionTouched by rememberSaveable { mutableStateOf(false) }
-    var priceTouched by rememberSaveable { mutableStateOf(false) }
-    val draft = MenuItemDraft(name, description, price, available)
-    val validation = validateMenuItemForm(draft)
+    val formViewModel =
+        viewModel { MenuItemFormViewModel(createSavedStateHandle(), initialDraft, submitAvailable, editing) }
+    val state by formViewModel.uiState.collectAsStateWithLifecycle()
+    val submission = rememberFormSubmission()
     MenuItemFormScreen(
-        state =
-            MenuItemFormState(
-                draft = draft,
-                nameError = validation.nameError.takeIf { nameTouched },
-                descriptionError = validation.descriptionError.takeIf { descriptionTouched },
-                priceError = validation.priceError.takeIf { priceTouched },
-                submitEnabled = submitAvailable && validation.isValid,
-                editing = editing,
-            ),
+        state = state.copy(submitEnabled = state.submitEnabled && !submission.saving, submitError = submission.error),
         actions =
             MenuItemFormActions(
-                onNameChange = {
-                    name = it
-                    nameTouched = true
-                },
-                onDescriptionChange = {
-                    description = it
-                    descriptionTouched = true
-                },
-                onPriceChange = {
-                    price = it
-                    priceTouched = true
-                },
-                onAvailableChange = { available = it },
+                onNameChange = formViewModel::updateName,
+                onDescriptionChange = formViewModel::updateDescription,
+                onPriceChange = formViewModel::updatePrice,
+                onAvailableChange = formViewModel::updateAvailability,
                 onSubmit = {
-                    onSubmit(draft)
-                    onBack()
+                    formViewModel.draftToSave()?.let {
+                        submission.save(onBack) { onSubmit(it) }
+                    }
                 },
                 onBack = onBack,
             ),
