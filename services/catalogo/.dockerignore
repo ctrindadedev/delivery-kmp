@@ -1,0 +1,6 @@
+Dockerfile
+.dockerignore
+/server
+/catalogo
+*.exe
+*.test

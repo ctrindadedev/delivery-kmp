@@ -10,7 +10,12 @@ data class ConfiguracaoDoCatalogo(
 ) {
     fun conectar() =
         CacheDeCardapiosGrpc(
-            canal = ManagedChannelBuilder.forTarget(endereco).usePlaintext().build(),
+            canal =
+                ManagedChannelBuilder
+                    .forTarget(endereco)
+                    .usePlaintext()
+                    .build()
+                    .also { it.getState(true) },
             prazo = prazo,
         )
 

@@ -144,7 +144,7 @@ Para abrir um restaurante pelo deep link, substitua `<id>` pelo UUID que a API r
 adb shell am start -W -a android.intent.action.VIEW -d "delivery://restaurantes/<id>" br.caio.delivery
 ```
 
-## Subir a API com o banco
+## Subir a API, o cache e o banco
 
 Só é preciso ter Docker. Na raiz do repositório:
 
@@ -153,10 +153,12 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-O `mise run up` faz o mesmo. A imagem da API é compilada dentro do Docker, em dois
-estágios, sem precisar de JDK na máquina. A API só inicia depois que o banco está
-saudável e aplica as migrações do Flyway na subida. `docker compose ps` mostra os
-dois serviços como `healthy`. Com o ambiente ativo, acesse
+O `mise run up` faz o mesmo. Sobem três serviços: `postgres`, `catalogo` (o cache de
+cardápios em Go) e `api`. As imagens da API e do Go são compiladas dentro do Docker,
+em dois estágios, sem precisar de JDK nem de Go na máquina. A API só inicia depois que
+o banco está saudável e aplica as migrações do Flyway na subida. Do catálogo ela só
+espera o contêiner iniciar, não ficar saudável: o cache é opcional e a API funciona
+sem ele. `docker compose ps` mostra os três serviços como `healthy`. Com o ambiente ativo, acesse
 `http://localhost:8080/health`. A resposta esperada é:
 
 ```json
@@ -189,6 +191,10 @@ O `docker compose` aceita também:
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Banco, usuário e senha criados no PostgreSQL e repassados à API | `delivery` |
 | `POSTGRES_PORT` | Porta do PostgreSQL no host | `5432` |
 | `API_PORT` | Porta da API no host | `8080` |
+| `CATALOGO_PORTA_HOST` | Porta gRPC do catálogo no host (para usar o `grpcurl`) | `50051` |
+| `CATALOGO_TTL` | Tempo de vida de um cardápio no cache | `5m` |
+| `CATALOGO_CAPACIDADE` | Máximo de cardápios em memória | `1000` |
+| `CATALOGO_PRAZO_MS` | Prazo de cada chamada da API ao cache | `300` |
 
 Se a porta `5432` já estiver em uso por outro PostgreSQL, suba com outra porta, por
 exemplo `POSTGRES_PORT=55432 mise run up`. A API continua acessando o banco pela
@@ -252,6 +258,10 @@ grpcurl -plaintext localhost:50051 list
 grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
 grpcurl -plaintext -d '{"restaurante_id":"r1"}' localhost:50051 delivery.catalogo.v1.CatalogoService/ObterCardapio
 ```
+
+`catalogo -healthcheck` consulta o health check do servidor local e sai com código 0
+se ele estiver `SERVING`. É o que o Docker usa, porque a imagem final (distroless) não
+tem shell nem outras ferramentas.
 
 ## Build e verificações
 

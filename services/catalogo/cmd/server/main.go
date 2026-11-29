@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -28,6 +29,16 @@ type config struct {
 }
 
 func main() {
+	verificar := flag.Bool("healthcheck", false, "consulta o health check do servidor local e sai com 0 se estiver SERVING")
+	flag.Parse()
+	if *verificar {
+		if err := verificarServidorLocal(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := executar(log); err != nil {
 		log.Error("catalogo encerrou com erro", slog.Any("erro", err))
