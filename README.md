@@ -1,5 +1,7 @@
 # Delivery KMP
 
+[![CI](https://github.com/ctrindadedev/delivery-kmp/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ctrindadedev/delivery-kmp/actions/workflows/ci.yml)
+
 Plataforma de delivery desenvolvida em conjunto nas disciplinas DIM0547,
 Desenvolvimento de Sistemas Web II, e DIM0524, Sistemas para Dispositivos Móveis,
 da UFRN.
@@ -283,6 +285,16 @@ Com o mise instalado, as tarefas gerais são:
 mise run build
 mise run test
 ```
+
+O CI (GitHub Actions) roda em todo push e PR, em cinco jobs paralelos:
+
+| Job | O que confere |
+|---|---|
+| Kotlin | ktlint, detekt, testes do domínio e da API (com Testcontainers e o cliente gRPC) |
+| Aplicativo | lint do Android, testes de interface no desktop, APK e JAR |
+| Go | `gofmt`, `go vet`, `go test -race` e build do catálogo |
+| Contrato (Buf) | `buf lint` e formatação; nos PRs, `buf breaking` contra a `master`; e se `services/catalogo/gen` está em dia com o `.proto` |
+| Imagens Docker | `docker compose build` da API e do catálogo |
 
 O pipeline publica o APK Android e o JAR executável de desktop na seção
 **Artifacts** de cada execução do GitHub Actions.
