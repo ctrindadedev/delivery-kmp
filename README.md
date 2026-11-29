@@ -236,8 +236,22 @@ cd services\catalogo
 go run .\cmd\server
 ```
 
-Na Sprint 0, esse comando inicia apenas o esqueleto do serviço. A implementação
-gRPC será feita nas próximas sprints.
+O serviço sobe um servidor gRPC (`delivery.catalogo.v1.CatalogoService`) com
+health check (`grpc.health.v1`) e reflection. Configuração por ambiente:
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `CATALOGO_PORTA` | `50051` | Porta do servidor gRPC |
+| `CATALOGO_TTL` | `5m` | Tempo de vida de um cardápio no cache |
+| `CATALOGO_CAPACIDADE` | `1000` | Máximo de cardápios em memória (despejo LRU) |
+
+Com o [grpcurl](https://github.com/fullstorydev/grpcurl):
+
+```sh
+grpcurl -plaintext localhost:50051 list
+grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
+grpcurl -plaintext -d '{"restaurante_id":"r1"}' localhost:50051 delivery.catalogo.v1.CatalogoService/ObterCardapio
+```
 
 ## Build e verificações
 
