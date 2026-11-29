@@ -76,7 +76,7 @@ private fun ColumnScope.RestaurantListContent(
 
     Spacer(Modifier.height(20.dp))
 
-    when (state.status) {
+    when (val status = state.status) {
         RestaurantListStatus.Loading -> {
             CircularProgressIndicator(
                 modifier =
@@ -85,8 +85,8 @@ private fun ColumnScope.RestaurantListContent(
                         .semantics { contentDescription = "Carregando restaurantes" },
             )
         }
-        RestaurantListStatus.Error -> {
-            Text("Não foi possível carregar os restaurantes.")
+        is RestaurantListStatus.Error -> {
+            Text(status.kind.loadMessage())
             Button(onClick = actions.onRetry) { Text("Tentar novamente") }
         }
         RestaurantListStatus.Empty, RestaurantListStatus.Success -> RestaurantCatalog(state, actions)

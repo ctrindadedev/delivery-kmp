@@ -2,6 +2,8 @@ package br.caio.delivery.app.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.caio.delivery.app.domain.CatalogFailure
+import br.caio.delivery.app.domain.CatalogFailureKind
 import br.caio.delivery.app.domain.MenuItemInput
 import br.caio.delivery.app.domain.RestaurantRepository
 import br.caio.delivery.dominio.Dinheiro
@@ -9,7 +11,6 @@ import br.caio.delivery.dominio.MenuItem
 import br.caio.delivery.dominio.MenuItemId
 import br.caio.delivery.dominio.Restaurant
 import br.caio.delivery.dominio.RestaurantId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,9 @@ sealed interface RestaurantListStatus {
 
     data object Success : RestaurantListStatus
 
-    data object Error : RestaurantListStatus
+    data class Error(
+        val kind: CatalogFailureKind,
+    ) : RestaurantListStatus
 }
 
 data class RestaurantListUiState(
@@ -64,10 +67,8 @@ class RestaurantListViewModel(
                 _uiState.update { it.copy(status = RestaurantListStatus.Loading) }
                 try {
                     updateCatalog(repository.listRestaurants())
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    _uiState.update { it.copy(status = RestaurantListStatus.Error) }
+                } catch (failure: CatalogFailure) {
+                    _uiState.update { it.copy(status = RestaurantListStatus.Error(failure.kind)) }
                 }
             }
     }
