@@ -176,6 +176,11 @@ desenvolvimento do `docker-compose.yml`.
 | `DATABASE_USER` | Usuário do banco | `delivery` |
 | `DATABASE_PASSWORD` | Senha do banco | `delivery` |
 | `PORT` | Porta HTTP da API | `8080` |
+| `CATALOGO_ENDERECO` | Endereço gRPC do cache de cardápios em Go (ex.: `localhost:50051`); sem ele, a API roda sem cache | não definido |
+| `CATALOGO_PRAZO_MS` | Prazo de cada chamada ao cache, em milissegundos | `300` |
+
+O cache é só uma otimização: se o serviço Go estiver fora do ar ou demorar mais que
+o prazo, a API lê do banco e responde normalmente.
 
 O `docker compose` aceita também:
 

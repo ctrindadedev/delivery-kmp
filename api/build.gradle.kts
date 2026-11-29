@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.protobuf)
     application
 }
 
@@ -12,6 +13,56 @@ kotlin {
     )
     compilerOptions {
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
+    }
+}
+
+sourceSets {
+    main {
+        proto {
+            srcDir(rootProject.file("protos"))
+        }
+    }
+}
+
+protobuf {
+    protoc {
+        artifact =
+            libs.protobuf.protoc
+                .get()
+                .toString()
+    }
+    plugins {
+        create("grpc") {
+            artifact =
+                libs.grpc.protoc.gen.java
+                    .get()
+                    .toString()
+        }
+        create("grpckt") {
+            artifact = "${libs.grpc.protoc.gen.kotlin.get()}:jdk8@jar"
+        }
+    }
+    generateProtoTasks {
+        all().forEach { tarefa ->
+            tarefa.plugins {
+                create("grpc")
+                create("grpckt")
+            }
+        }
+    }
+}
+
+ktlint {
+    filter {
+        exclude { it.file.path.contains("${File.separator}generated${File.separator}") }
+    }
+}
+
+distributions {
+    main {
+        contents {
+            exclude("**/protoc-gen-*")
+        }
     }
 }
 
@@ -42,6 +93,12 @@ dependencies {
     implementation(libs.hikaricp)
 
     implementation(libs.postgres)
+
+    implementation(libs.protobuf.java)
+    implementation(libs.grpc.protobuf)
+    implementation(libs.grpc.stub)
+    implementation(libs.grpc.kotlin.stub)
+    runtimeOnly(libs.grpc.netty.shaded)
     implementation(libs.logback)
 
     testImplementation(platform(libs.junit.bom))
@@ -52,6 +109,7 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.grpc.inprocess)
 }
 
 tasks.test {

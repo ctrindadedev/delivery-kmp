@@ -32,3 +32,10 @@ data class PaginaDeResultados<T>(
     val pagina: Pagina,
     val total: Long,
 )
+
+fun <T> List<T>.paginar(pagina: Pagina) =
+    PaginaDeResultados(
+        itens = if (pagina.deslocamento >= size) emptyList() else drop(pagina.deslocamento.toInt()).take(pagina.tamanho),
+        pagina = pagina,
+        total = size.toLong(),
+    )

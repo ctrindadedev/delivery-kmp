@@ -8,6 +8,7 @@ COPY gradle gradle
 COPY config config
 COPY shared shared
 COPY api api
+COPY protos protos
 RUN mkdir app
 
 RUN --mount=type=cache,target=/root/.gradle \

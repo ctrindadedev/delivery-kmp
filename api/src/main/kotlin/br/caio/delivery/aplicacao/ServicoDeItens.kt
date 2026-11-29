@@ -22,13 +22,17 @@ data class DadosDoItem(
 class ServicoDeItens(
     private val restaurantes: RepositorioDeRestaurantes,
     private val itens: RepositorioDeItens,
+    private val cache: CacheDeCardapios = CacheDesligado,
 ) {
     suspend fun listar(
         restauranteId: RestaurantId,
         pagina: Pagina,
     ): PaginaDeResultados<MenuItem> {
+        cache.obter(restauranteId)?.let { return it.paginar(pagina) }
         if (!restaurantes.existe(restauranteId)) throw restauranteNaoEncontrado(restauranteId)
-        return itens.listar(restauranteId, pagina)
+        val cardapio = itens.listarTodos(restauranteId)
+        cache.guardar(restauranteId, cardapio)
+        return cardapio.paginar(pagina)
     }
 
     suspend fun buscar(
@@ -43,6 +47,7 @@ class ServicoDeItens(
         val item = dados.comId(MenuItemId.novo())
         if (!restaurantes.existe(restauranteId)) throw restauranteNaoEncontrado(restauranteId)
         itens.criar(restauranteId, item)
+        cache.invalidar(restauranteId)
         return item
     }
 
@@ -53,6 +58,7 @@ class ServicoDeItens(
     ): MenuItem {
         val item = dados.comId(itemId)
         if (!itens.atualizar(restauranteId, item)) throw naoEncontrado(restauranteId, itemId)
+        cache.invalidar(restauranteId)
         return item
     }
 
@@ -61,6 +67,7 @@ class ServicoDeItens(
         itemId: MenuItemId,
     ) {
         if (!itens.remover(restauranteId, itemId)) throw naoEncontrado(restauranteId, itemId)
+        cache.invalidar(restauranteId)
     }
 
     private suspend fun naoEncontrado(

@@ -6,6 +6,7 @@ import br.caio.delivery.dominio.validarRestaurante
 
 class ServicoDeRestaurantes(
     private val restaurantes: RepositorioDeRestaurantes,
+    private val cache: CacheDeCardapios = CacheDesligado,
 ) {
     suspend fun listar(
         nome: String?,
@@ -31,6 +32,7 @@ class ServicoDeRestaurantes(
 
     suspend fun remover(id: RestaurantId) {
         if (!restaurantes.remover(id)) throw restauranteNaoEncontrado(id)
+        cache.invalidar(id)
     }
 
     private fun nomeValido(nome: String): String = nome.trim().also { exigirValidos(validarRestaurante(it)) }

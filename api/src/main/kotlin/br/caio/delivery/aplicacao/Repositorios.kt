@@ -30,6 +30,8 @@ interface RepositorioDeItens {
         pagina: Pagina,
     ): PaginaDeResultados<MenuItem>
 
+    suspend fun listarTodos(restauranteId: RestaurantId): List<MenuItem>
+
     suspend fun buscarPorId(
         restauranteId: RestaurantId,
         itemId: MenuItemId,
