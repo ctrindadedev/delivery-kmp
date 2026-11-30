@@ -110,6 +110,24 @@ Se a porta `5432`, `8080` ou `50051` já estiver em uso, troque a porta do host 
 `.env` (`POSTGRES_PORT`, `API_PORT`, `CATALOGO_PORTA_HOST`). Os contêineres continuam
 se falando pela rede interna do Docker.
 
+## No ar
+
+A API está publicada no Render, com o banco no Neon:
+<https://delivery-api.onrender.com> ([`/health`](https://delivery-api.onrender.com/health),
+[Swagger UI](https://delivery-api.onrender.com/swagger)).
+
+O plano gratuito do Render hiberna o serviço depois de 15 minutos sem acesso. A
+primeira requisição depois disso espera a API subir de novo, o que leva perto de
+2 minutos; as seguintes respondem normalmente.
+
+Em produção só a API é publicada, sem o serviço Go: a API roda sem
+`CATALOGO_ENDERECO` e lê os cardápios direto do banco. As migrações rodam na subida
+da API. A configuração está em [`render.yaml`](render.yaml), e o porquê de cada
+escolha, no [ADR-0003](docs/decisoes/0003-implantacao.md).
+
+O workflow [Implantação](https://github.com/ctrindadedev/delivery-kmp/actions/workflows/implantacao.yml), disparado à mão,
+confere `/health`, `/openapi.json`, `/swagger` e `GET /restaurantes` na URL pública.
+
 ## Exemplos
 
 Com o ambiente no ar, crie um restaurante e guarde o `id` da resposta:
@@ -270,9 +288,13 @@ O pipeline publica o APK Android e o JAR executável de desktop na seção
 
 - API (Swagger UI): <http://localhost:8080/swagger>, com a especificação OpenAPI em
   <http://localhost:8080/openapi.json>
+- API publicada: [Swagger UI](https://delivery-api.onrender.com/swagger) e
+  [`/openapi.json`](https://delivery-api.onrender.com/openapi.json) (o primeiro
+  acesso pode levar perto de 2 minutos, veja [No ar](#no-ar))
 - Decisões de arquitetura: [`docs/decisoes/`](docs/decisoes)
   - [ADR-0001: monorepo com o domínio em Kotlin Multiplatform](docs/decisoes/0001-estrutura-monorepo.md)
   - [ADR-0002: cache de cardápios num microsserviço Go](docs/decisoes/0002-cache-de-cardapios-em-go.md)
+  - [ADR-0003: implantação da API no Render com o banco no Neon](docs/decisoes/0003-implantacao.md)
 - Proposta e escopo do MVP: [`docs/proposta.md`](docs/proposta.md)
 - Uso de IA no projeto: [`docs/uso-de-ia.md`](docs/uso-de-ia.md)
 - [Arquitetura do aplicativo](docs/arquitetura.md), com as camadas, o fluxo de dados e o cache offline.
@@ -362,6 +384,10 @@ A API lê a configuração do ambiente:
 | `PORT` | Porta HTTP da API | `8080` |
 | `CATALOGO_ENDERECO` | Endereço gRPC do cache de cardápios em Go (ex.: `localhost:50051`); sem ele, a API roda sem cache | não definido |
 | `CATALOGO_PRAZO_MS` | Prazo de cada chamada ao cache, em milissegundos | `300` |
+
+Em produção, `DATABASE_URL`, `DATABASE_USER` e `DATABASE_PASSWORD` vêm das variáveis
+secretas do serviço no Render, nunca do repositório (veja o
+[ADR-0003](docs/decisoes/0003-implantacao.md)).
 
 O `docker compose` lê do `.env`:
 

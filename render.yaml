@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: delivery-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - api/**
+        - shared/**
+        - protos/**
+        - gradle/**
+        - config/**
+        - build.gradle.kts
+        - settings.gradle.kts
+        - gradle.properties
+        - gradlew
+        - render.yaml
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USER
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: JAVA_OPTS
+        value: -XX:MaxRAMPercentage=75 -XX:+UseSerialGC

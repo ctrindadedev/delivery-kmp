@@ -1,0 +1,47 @@
+name: Implantação
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL pública da API (sem barra no fim)
+        required: true
+        default: https://delivery-api.onrender.com
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Verificar a API publicada
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ inputs.url }}
+    steps:
+      - name: Acordar o serviço (free tier hiberna)
+        run: |
+          for tentativa in $(seq 1 12); do
+            if curl -fsS --max-time 30 "$URL/health"; then
+              echo
+              exit 0
+            fi
+            echo "tentativa $tentativa: ainda subindo, nova tentativa em 10 s"
+            sleep 10
+          done
+          exit 1
+
+      - name: Health check
+        run: |
+          curl -fsS "$URL/health" | tee /dev/stderr | grep -q '"ok"'
+
+      - name: Especificação OpenAPI
+        run: |
+          curl -fsS "$URL/openapi.json" | jq '{openapi, titulo: .info.title, rotas: (.paths | keys)}'
+
+      - name: Swagger UI
+        run: |
+          curl -fsSL -o /dev/null -w 'HTTP %{http_code}\n' "$URL/swagger"
+
+      - name: Listar restaurantes (lê do banco gerenciado)
+        run: |
+          curl -fsS "$URL/restaurantes?tamanho=5" | jq .
