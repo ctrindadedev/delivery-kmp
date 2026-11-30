@@ -190,6 +190,21 @@ abstract class ContratoDeRepositorios {
         }
 
     @Test
+    fun `lista o cardapio inteiro em ordem de nome sem paginar`() =
+        runBlocking {
+            val cantina = restaurante("Cantina")
+            restaurantes.criar(cantina)
+            val outro = restaurante("Outro")
+            restaurantes.criar(outro)
+            val nomes = (1..25).map { "Prato %02d".format(it) }
+            nomes.reversed().forEach { itens.criar(cantina.id, item(it, 1000)) }
+            itens.criar(outro.id, item("De outro restaurante", 1000))
+
+            assertEquals(nomes, itens.listarTodos(cantina.id).map { it.nome })
+            assertEquals(emptyList<MenuItem>(), itens.listarTodos(RestaurantId.novo()))
+        }
+
+    @Test
     fun `criar item em restaurante inexistente lanca nao encontrado`() {
         assertThrows<RecursoNaoEncontrado> {
             runBlocking { itens.criar(RestaurantId.novo(), item("Lasanha", 4500)) }

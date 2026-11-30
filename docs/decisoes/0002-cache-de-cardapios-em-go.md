@@ -2,6 +2,7 @@
 
 **Estado:** Aceita  
 **Data:** 2026-11-23  
+**Revisada em:** 2026-11-29: implementação concluída (#52 a #56)  
 **Issue:** #51 (WEB-S2-T2), ligada à #13
 
 ---
@@ -105,19 +106,46 @@ indeterminado e o custo operacional do Go pesar, reavaliar o cache em processo
 
 ---
 
+## O que a implementação acrescentou
+
+Decisões tomadas ao implementar (#53 a #55), dentro do que esta ADR já previa:
+
+- **Prazo de 300 ms por chamada**, configurável por `CATALOGO_PRAZO_MS`. É folgado para
+  uma ida e volta na mesma rede e curto o bastante para que o Go fora do ar custe pouco
+  na leitura.
+- **`GuardarCardapio` em segundo plano.** A API responde ao cliente sem esperar o Go
+  guardar o cardápio. `ObterCardapio` e `InvalidarCardapio` continuam síncronos: a
+  invalidação precisa acontecer antes da resposta da escrita.
+- **A porta nunca lança exceção.** `CacheDeCardapios.obter` devolve `null` em qualquer
+  falha, e o adaptador registra o motivo no log (`NOT_FOUND` em silêncio,
+  `UNAVAILABLE` e `DEADLINE_EXCEEDED` como aviso).
+- **Conexão antecipada.** O canal gRPC começa a conectar na subida da API. Sem isso, a
+  primeira leitura estourava os 300 ms só para abrir a conexão.
+- **Com o contêiner do Go parado**, as chamadas falham por `DEADLINE_EXCEEDED`, não por
+  `UNAVAILABLE`: cada leitura espera o prazo inteiro antes de ir ao banco. Um
+  *circuit breaker* resolveria isso e fica como melhoria.
+- **Sem `CATALOGO_ENDERECO`, a API usa `CacheDesligado`** (objeto nulo) e não abre
+  conexão nenhuma. É assim que a API pode ser publicada sem o Go.
+
+---
+
 ## Onde está no código
 
-Pontos de integração que já existem na API:
-
-- `api/src/main/kotlin/br/caio/delivery/aplicacao/ServicoDeItens.kt:26`: `listar`, a leitura que passa a consultar o cache
-- `api/src/main/kotlin/br/caio/delivery/aplicacao/ServicoDeItens.kt:39`, `:49`, `:59`: `criar`, `atualizar` e `remover`, que passam a invalidar
-- `api/src/main/kotlin/br/caio/delivery/aplicacao/ServicoDeRestaurantes.kt:32`: `remover` restaurante, que passa a invalidar
-- `api/src/main/resources/db/migration/V1__esquema_inicial.sql:1`, `:6`: as tabelas `restaurante` e `item_cardapio`, que só a API acessa
-- `api/src/test/kotlin/br/caio/delivery/ArquiteturaTest.kt:16`: regra que vai passar a proibir `io.grpc` no núcleo
-
-O que ainda será criado:
-
-- `protos/delivery/catalogo/v1/catalogo.proto`: contrato (#52)
-- `services/catalogo/internal/cache/`: domínio do cache (#13)
-- `services/catalogo/internal/grpcapi/` e `cmd/server/`: servidor gRPC (#53)
-- `api/.../aplicacao/CacheDeCardapios` (porta) e `api/.../infra/grpc/` (adaptador): integração (#54)
+- `protos/delivery/catalogo/v1/catalogo.proto`: o contrato, verificado com `buf lint`
+  e `buf breaking` no CI
+- `services/catalogo/internal/cache/cache.go`: o cache em si (TTL, LRU, `sync.Mutex`)
+- `services/catalogo/internal/grpcapi/`: servidor gRPC, tradução de erros, health check
+  e log das chamadas
+- `services/catalogo/cmd/server/`: configuração por ambiente, desligamento gracioso e o
+  subcomando `-healthcheck` usado pelo Docker
+- `api/src/main/kotlin/br/caio/delivery/aplicacao/CacheDeCardapios.kt`: a porta e o
+  `CacheDesligado`
+- `api/src/main/kotlin/br/caio/delivery/aplicacao/ServicoDeItens.kt:27`: `listar`, que
+  consulta o cache; `criar`, `atualizar` e `remover` (`:43`, `:54`, `:65`) invalidam
+- `api/src/main/kotlin/br/caio/delivery/aplicacao/ServicoDeRestaurantes.kt:33`:
+  `remover` restaurante, que invalida
+- `api/src/main/kotlin/br/caio/delivery/infra/grpc/`: o adaptador gRPC e a configuração
+  lida do ambiente
+- `api/src/test/kotlin/br/caio/delivery/ArquiteturaTest.kt`: regra que proíbe `io.grpc`
+  no núcleo da API
+- `docker-compose.yml`: o serviço `catalogo` ao lado da API e do PostgreSQL

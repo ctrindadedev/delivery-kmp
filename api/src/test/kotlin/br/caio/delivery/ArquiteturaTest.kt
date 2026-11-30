@@ -2,6 +2,7 @@ package br.caio.delivery
 
 import br.caio.delivery.aplicacao.violacao.CasoDeUsoQueConheceAInfra
 import br.caio.delivery.aplicacao.violacao.CasoDeUsoQueConheceOFramework
+import br.caio.delivery.aplicacao.violacao.CasoDeUsoQueConheceOGrpc
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.junit.AnalyzeClasses
@@ -70,6 +71,13 @@ class RegrasDeArquiteturaDetectamViolacaoTest {
         val classes = ClassFileImporter().importClasses(CasoDeUsoQueConheceOFramework::class.java)
 
         assertThrows<AssertionError> { RegrasDeArquitetura.nucleoNaoDependeDeFramework.check(classes) }
+    }
+
+    @Test
+    fun `acusa nucleo que depende de grpc`() {
+        val classes = ClassFileImporter().importClasses(CasoDeUsoQueConheceOGrpc::class.java)
+
+        assertThrows<AssertionError> { RegrasDeArquitetura.nucleoNaoDependeDeGrpc.check(classes) }
     }
 
     @Test

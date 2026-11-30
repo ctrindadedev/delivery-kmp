@@ -2,9 +2,9 @@ package br.caio.delivery.infra.persistencia
 
 import br.caio.delivery.aplicacao.ConflitoComEstadoAtual
 import br.caio.delivery.aplicacao.Pagina
-import br.caio.delivery.aplicacao.PaginaDeResultados
 import br.caio.delivery.aplicacao.RepositorioDeItens
 import br.caio.delivery.aplicacao.RepositorioDeRestaurantes
+import br.caio.delivery.aplicacao.paginar
 import br.caio.delivery.aplicacao.restauranteNaoEncontrado
 import br.caio.delivery.dominio.MenuItem
 import br.caio.delivery.dominio.MenuItemId
@@ -71,6 +71,8 @@ class RepositoriosEmMemoria {
             pagina: Pagina,
         ) = trava.withLock { itensOrdenados(restauranteId).paginar(pagina) }
 
+        override suspend fun listarTodos(restauranteId: RestaurantId) = trava.withLock { itensOrdenados(restauranteId) }
+
         override suspend fun buscarPorId(
             restauranteId: RestaurantId,
             itemId: MenuItemId,
@@ -118,11 +120,4 @@ class RepositoriosEmMemoria {
             .orEmpty()
             .values
             .sortedWith(compareBy({ it.nome.lowercase() }, { it.id.value.toString() }))
-
-    private fun <T> List<T>.paginar(pagina: Pagina) =
-        PaginaDeResultados(
-            itens = if (pagina.deslocamento >= size) emptyList() else drop(pagina.deslocamento.toInt()).take(pagina.tamanho),
-            pagina = pagina,
-            total = size.toLong(),
-        )
 }

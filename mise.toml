@@ -15,7 +15,7 @@ cd services\\catalogo && go build ./...
 """
 
 [tasks.up]
-description = "Builda as imagens e sobe API e PostgreSQL com docker compose"
+description = "Builda as imagens e sobe API, catálogo Go e PostgreSQL com docker compose"
 run = "docker compose up -d --build"
 
 [tasks.down]

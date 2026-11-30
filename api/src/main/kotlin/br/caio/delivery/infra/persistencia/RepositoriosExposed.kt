@@ -99,6 +99,15 @@ class RepositorioExposedDeItens(
             .paginar(pagina) { it.paraItem() }
     }
 
+    override suspend fun listarTodos(restauranteId: RestaurantId) =
+        database.suspendTransaction {
+            TabelaItemCardapio
+                .selectAll()
+                .where { TabelaItemCardapio.restauranteId eq restauranteId.paraColuna() }
+                .ordemDoCardapio()
+                .map { it.paraItem() }
+        }
+
     override suspend fun buscarPorId(
         restauranteId: RestaurantId,
         itemId: MenuItemId,

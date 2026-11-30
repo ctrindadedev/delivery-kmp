@@ -1,5 +1,7 @@
 package br.caio.delivery.infra.http
 
+import br.caio.delivery.aplicacao.CacheDeCardapios
+import br.caio.delivery.aplicacao.CacheDesligado
 import br.caio.delivery.aplicacao.RepositorioDeItens
 import br.caio.delivery.aplicacao.RepositorioDeRestaurantes
 import br.caio.delivery.infra.persistencia.RepositoriosEmMemoria
@@ -23,15 +25,16 @@ import kotlinx.serialization.json.jsonPrimitive
 
 fun testarApi(bloco: suspend ApplicationTestBuilder.() -> Unit) {
     val repositorios = RepositoriosEmMemoria()
-    testarApi(repositorios.restaurantes, repositorios.itens, bloco)
+    testarApi(repositorios.restaurantes, repositorios.itens, bloco = bloco)
 }
 
 fun testarApi(
     restaurantes: RepositorioDeRestaurantes,
     itens: RepositorioDeItens,
+    cache: CacheDeCardapios = CacheDesligado,
     bloco: suspend ApplicationTestBuilder.() -> Unit,
 ) = testApplication {
-    application { moduloHttp(restaurantes, itens) }
+    application { moduloHttp(restaurantes, itens, cache) }
     bloco()
 }
 

@@ -17,6 +17,24 @@ services:
       retries: 5
     restart: unless-stopped
 
+  catalogo:
+    build:
+      context: services/catalogo
+    container_name: delivery-catalogo
+    environment:
+      CATALOGO_PORTA: 50051
+      CATALOGO_TTL: ${CATALOGO_TTL:-5m}
+      CATALOGO_CAPACIDADE: ${CATALOGO_CAPACIDADE:-1000}
+    ports:
+      - "${CATALOGO_PORTA_HOST:-50051}:50051"
+    healthcheck:
+      test: ["CMD", "/catalogo", "-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -27,6 +45,8 @@ services:
       DATABASE_USER: ${POSTGRES_USER:-delivery}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-delivery}
       PORT: 8080
+      CATALOGO_ENDERECO: catalogo:50051
+      CATALOGO_PRAZO_MS: ${CATALOGO_PRAZO_MS:-300}
     ports:
       - "${API_PORT:-8080}:8080"
     healthcheck:
@@ -38,6 +58,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      catalogo:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

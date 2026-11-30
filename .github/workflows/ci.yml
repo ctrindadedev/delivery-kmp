@@ -5,41 +5,26 @@ on:
   pull_request:
     branches: [ master ]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build:
-    name: Build e Testes
+  kotlin:
+    name: Kotlin (lint, domínio e API)
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('**/*.toml', '**/*.kts') }}
-          restore-keys: gradle-
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: services/catalogo/go.mod
-          cache: false # sem go.sum ainda
-
-      - name: Bibliotecas gráficas para o Skia (desktopTest)
-        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libfontconfig1
-
-      - name: Permissão do wrapper
-        run: chmod +x ./gradlew
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Lint (ktlint)
         run: ./gradlew ktlintCheck --no-daemon
@@ -47,20 +32,33 @@ jobs:
       - name: Análise estática (detekt)
         run: ./gradlew detekt :shared:detektMetadataMain --no-daemon
 
-      - name: Lint do Android
-        run: ./gradlew :app:lintDebug --no-daemon
-
-      - name: Build
-        run: ./gradlew assemble --no-daemon
-
       - name: Testes do domínio
         run: ./gradlew :shared:jvmTest --no-daemon
 
+      - name: Testes da API (inclui Testcontainers e cliente gRPC)
+        run: ./gradlew :api:test --no-daemon
+
+  app:
+    name: Aplicativo (Android e desktop)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bibliotecas gráficas para o Skia (desktopTest)
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libfontconfig1
+
+      - name: Lint do Android
+        run: ./gradlew :app:lintDebug --no-daemon
+
       - name: Testes de interface (desktop)
         run: ./gradlew :app:desktopTest --no-daemon
-
-      - name: Testes da API
-        run: ./gradlew :api:test --no-daemon
 
       - name: Aplicativo Android e desktop
         run: ./gradlew :app:assembleDebug :app:packageUberJarForCurrentOS --no-daemon
@@ -79,10 +77,65 @@ jobs:
           path: app/build/compose/jars/*.jar
           if-no-files-found: error
 
-      - name: Build do serviço Go (catalogo)
+  go:
+    name: Go (catálogo)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
         working-directory: services/catalogo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/catalogo/go.mod
+          cache-dependency-path: services/catalogo/go.sum
+
+      - name: Formatação (gofmt)
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Testes com detector de corrida
+        run: go test -race ./...
+
+      - name: Build
         run: go build ./...
 
-      - name: Testes do serviço Go (catalogo)
-        working-directory: services/catalogo
-        run: go test ./...
+  proto:
+    name: Contrato (Buf)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint, formatação e mudanças incompatíveis
+        uses: bufbuild/buf-action@v1
+        with:
+          version: 1.75.0
+          input: protos
+          lint: true
+          format: true
+          breaking: ${{ github.event_name == 'pull_request' }}
+          breaking_against: ${{ github.event.repository.clone_url }}#format=git,branch=master,subdir=protos
+          push: false
+          pr_comment: false
+
+      - name: Código Go gerado está em dia
+        run: |
+          cd protos && buf generate && cd ..
+          if [ -n "$(git status --porcelain -- services/catalogo/gen)" ]; then
+            git status --short -- services/catalogo/gen
+            git diff -- services/catalogo/gen
+            echo "::error::services/catalogo/gen está desatualizado. Rode 'mise run proto' e commite o resultado."
+            exit 1
+          fi
+
+  docker:
+    name: Imagens Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build das imagens do compose
+        run: docker compose build
