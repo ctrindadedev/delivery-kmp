@@ -6,7 +6,7 @@ on:
       url:
         description: URL pública da API (sem barra no fim)
         required: true
-        default: https://delivery-api.onrender.com
+        default: https://delivery-api-uuy2.onrender.com
 
 permissions:
   contents: read

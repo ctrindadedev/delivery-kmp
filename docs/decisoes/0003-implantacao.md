@@ -43,10 +43,17 @@ variáveis de ambiente do serviço no Render. No `render.yaml` elas aparecem com
 no painel na criação e nunca vai para o Git. No repositório só há os valores de
 desenvolvimento local (`.env.example`), que não dão acesso a nada publicado.
 
-A URL do Neon vem como `postgresql://usuario:senha@host/banco?sslmode=require`.
-A API usa JDBC, então a URL vira `jdbc:postgresql://host/banco?sslmode=require`,
-com usuário e senha em variáveis separadas. Assim a senha não aparece em log
-(`ConfiguracaoDoBanco.toString()` já a mascara).
+O Neon entrega a conexão como `postgresql://usuario:senha@host/banco?sslmode=require&channel_binding=require`,
+no formato do `libpq`, e o driver JDBC não entende esse formato. No primeiro deploy,
+a string colada como veio derrubou a subida, e o Hikari imprimiu a URL inteira,
+**com a senha**, no log de erro.
+
+Por isso, `ConfiguracaoDoBanco` aceita os dois formatos. Quando a URL vem no
+formato do provedor (ou é JDBC com `usuario:senha@`), a API monta a URL JDBC só com
+host, porta, banco e parâmetros. Ela tira usuário e senha da URL e descarta o
+`channel_binding`, que só existe no `libpq`. `DATABASE_USER` e `DATABASE_PASSWORD`,
+se definidos, valem mais que as credenciais da URL. Assim, a senha nunca chega à URL
+que o Hikari e o Flyway registram, e `ConfiguracaoDoBanco.toString()` a mascara.
 
 ### Migrações
 

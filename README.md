@@ -113,8 +113,8 @@ se falando pela rede interna do Docker.
 ## No ar
 
 A API está publicada no Render, com o banco no Neon:
-<https://delivery-api.onrender.com> ([`/health`](https://delivery-api.onrender.com/health),
-[Swagger UI](https://delivery-api.onrender.com/swagger)).
+<https://delivery-api-uuy2.onrender.com> ([`/health`](https://delivery-api-uuy2.onrender.com/health),
+[Swagger UI](https://delivery-api-uuy2.onrender.com/swagger)).
 
 O plano gratuito do Render hiberna o serviço depois de 15 minutos sem acesso. A
 primeira requisição depois disso espera a API subir de novo, o que leva perto de
@@ -288,8 +288,8 @@ O pipeline publica o APK Android e o JAR executável de desktop na seção
 
 - API (Swagger UI): <http://localhost:8080/swagger>, com a especificação OpenAPI em
   <http://localhost:8080/openapi.json>
-- API publicada: [Swagger UI](https://delivery-api.onrender.com/swagger) e
-  [`/openapi.json`](https://delivery-api.onrender.com/openapi.json) (o primeiro
+- API publicada: [Swagger UI](https://delivery-api-uuy2.onrender.com/swagger) e
+  [`/openapi.json`](https://delivery-api-uuy2.onrender.com/openapi.json) (o primeiro
   acesso pode levar perto de 2 minutos, veja [No ar](#no-ar))
 - Decisões de arquitetura: [`docs/decisoes/`](docs/decisoes)
   - [ADR-0001: monorepo com o domínio em Kotlin Multiplatform](docs/decisoes/0001-estrutura-monorepo.md)
@@ -378,9 +378,9 @@ A API lê a configuração do ambiente:
 
 | Variável | Uso | Padrão |
 |---|---|---|
-| `DATABASE_URL` | URL JDBC do PostgreSQL | `jdbc:postgresql://localhost:5432/delivery` |
-| `DATABASE_USER` | Usuário do banco | `delivery` |
-| `DATABASE_PASSWORD` | Senha do banco | `delivery` |
+| `DATABASE_URL` | URL do PostgreSQL: JDBC (`jdbc:postgresql://host/banco`) ou a connection string do provedor (`postgresql://usuario:senha@host/banco`), da qual a API tira usuário e senha | `jdbc:postgresql://localhost:5432/delivery` |
+| `DATABASE_USER` | Usuário do banco; se definido, vale mais que o da URL | `delivery` |
+| `DATABASE_PASSWORD` | Senha do banco; se definida, vale mais que a da URL | `delivery` |
 | `PORT` | Porta HTTP da API | `8080` |
 | `CATALOGO_ENDERECO` | Endereço gRPC do cache de cardápios em Go (ex.: `localhost:50051`); sem ele, a API roda sem cache | não definido |
 | `CATALOGO_PRAZO_MS` | Prazo de cada chamada ao cache, em milissegundos | `300` |
