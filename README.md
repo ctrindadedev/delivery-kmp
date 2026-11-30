@@ -456,6 +456,11 @@ restaurante pelo app ou pela Swagger UI.
 - Emulador Android: usa `http://10.0.2.2:8080` para acessar a máquina host.
   Para escolher outro endereço, passe a propriedade Gradle `deliveryApiUrl`
   ao compilar ou instalar. Builds de produção devem usar HTTPS.
+- API pública: passe `-PdeliveryApiUrl=https://delivery-api-uuy2.onrender.com`
+  (Android) ou defina `DELIVERY_API_URL` com o mesmo endereço (desktop) para usar
+  a [API no ar](#no-ar) sem subir nada localmente. O APK da
+  [release da Sprint 2](https://github.com/ctrindadedev/delivery-kmp/releases/tag/sprint-2-mobile)
+  já vem configurado assim.
 
 Exemplo com um dispositivo Android conectado por USB:
 

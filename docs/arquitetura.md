@@ -36,6 +36,10 @@ flowchart LR
 
 A busca e a seleção são estados de tela, enquanto os rascunhos dos formulários usam `SavedStateHandle`. O ViewModel mantém as regras de apresentação e permite comparar os estados em testes sem janela ou rede. Guardar todo esse estado em `remember` deixaria o fluxo preso aos componentes Compose e dificultaria testar recarga e falhas.
 
+## Dependências
+
+As dependências são ligadas à mão em `DeliveryApp`: o cliente HTTP, o repositório remoto, o cache em DataStore e o `CachedRestaurantRepository` que os combina. A API usa Koin, mas no app são quatro objetos montados num único lugar, e um contêiner de injeção acrescentaria configuração sem resolver nenhum problema. Como o `RestaurantListViewModel` recebe a interface `RestaurantRepository` pelo construtor, os testes passam um repositório falso direto, sem rede e sem DataStore. Os ViewModels dos formulários só recebem o `SavedStateHandle` e o rascunho inicial. Se o número de telas e repositórios crescer, o mesmo construtor permite adotar o Koin sem mudar os ViewModels.
+
 ## Persistência
 
 O DataStore guarda o catálogo completo como JSON em uma única preferência por URL da API. É suficiente para ler e substituir uma cópia pequena e evita um banco relacional só para a consulta offline. Android grava na pasta privada do aplicativo e desktop grava em `~/.delivery-kmp`. Cada plataforma mantém uma instância do DataStore por arquivo.
