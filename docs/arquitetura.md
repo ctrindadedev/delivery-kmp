@@ -44,6 +44,6 @@ Os cadastros e as edições são enviados à API. Um envio que falha mantém o r
 
 ## Conferência local
 
-A configuração das plataformas está no [README](../README.md#conectar-o-aplicativo-à-api). Na raiz do projeto, rode `./gradlew :app:desktopTest :app:assembleDebug` ou `.\gradlew.bat :app:desktopTest :app:assembleDebug` no Windows.
+A configuração das plataformas está no [README](../README.md#conectar-à-api). Na raiz do projeto, rode `./gradlew :app:desktopTest :app:assembleDebug` ou `.\gradlew.bat :app:desktopTest :app:assembleDebug` no Windows.
 
 Com a API ativa, cadastre um restaurante e um item e confira se o cardápio carrega. Feche o app, pare a API e reabra o app. O catálogo salvo deve aparecer com o aviso de falta de conexão. Suba a API e pressione **Tentar novamente** para voltar aos dados online. Em uma instalação sem catálogo salvo, parar a API deve mostrar a mensagem de erro e a opção de tentar novamente.
