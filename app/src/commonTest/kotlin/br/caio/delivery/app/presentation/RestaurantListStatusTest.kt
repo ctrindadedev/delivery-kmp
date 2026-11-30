@@ -1,6 +1,9 @@
 package br.caio.delivery.app.presentation
 
 import br.caio.delivery.app.data.InMemoryRestaurantRepository
+import br.caio.delivery.app.domain.CatalogFailure
+import br.caio.delivery.app.domain.CatalogFailureKind
+import br.caio.delivery.app.domain.CatalogSnapshot
 import br.caio.delivery.app.domain.RestaurantRepository
 import br.caio.delivery.app.runViewModelTest
 import br.caio.delivery.dominio.Restaurant
@@ -29,7 +32,7 @@ class RestaurantListStatusTest {
             val repository = FailsFirstLoad(catalog)
             val viewModel = RestaurantListViewModel(repository)
             runCurrent()
-            assertEquals(RestaurantListStatus.Error, viewModel.uiState.value.status)
+            assertEquals(RestaurantListStatus.Error(CatalogFailureKind.NoConnection), viewModel.uiState.value.status)
 
             catalog.saveRestaurant(null, "Bistrô do Porto")
             viewModel.reload()
@@ -46,10 +49,12 @@ private class FailsFirstLoad(
 ) : RestaurantRepository by delegate {
     private var firstLoad = true
 
+    override suspend fun loadCatalog(): CatalogSnapshot = CatalogSnapshot(listRestaurants())
+
     override suspend fun listRestaurants(): List<Restaurant> {
         if (firstLoad) {
             firstLoad = false
-            error("Falha simulada ao carregar o catálogo")
+            throw CatalogFailure(CatalogFailureKind.NoConnection, IllegalStateException("Sem conexão"))
         }
         return delegate.listRestaurants()
     }

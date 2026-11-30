@@ -20,6 +20,8 @@ aplicativo.
 
 ## Planejamento
 
+A [arquitetura do aplicativo](docs/arquitetura.md) descreve as camadas, o fluxo de dados e o cache offline.
+
 O backlog está disponível no
 [GitHub Projects](https://github.com/users/IuryFredson/projects/2). Cada item
 contém história de usuário, critérios de aceitação, prioridade, estimativa e

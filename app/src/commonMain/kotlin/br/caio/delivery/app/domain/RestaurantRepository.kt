@@ -9,6 +9,8 @@ import br.caio.delivery.dominio.RestaurantId
 interface RestaurantRepository {
     suspend fun listRestaurants(): List<Restaurant>
 
+    suspend fun loadCatalog(): CatalogSnapshot = CatalogSnapshot(listRestaurants())
+
     suspend fun saveRestaurant(
         restaurantId: RestaurantId?,
         name: String,
@@ -26,4 +28,9 @@ data class MenuItemInput(
     val description: String,
     val price: Dinheiro,
     val available: Boolean,
+)
+
+data class CatalogSnapshot(
+    val restaurants: List<Restaurant>,
+    val offline: Boolean = false,
 )

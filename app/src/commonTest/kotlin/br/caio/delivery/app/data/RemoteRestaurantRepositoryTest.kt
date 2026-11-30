@@ -1,11 +1,12 @@
 package br.caio.delivery.app.data
 
+import br.caio.delivery.app.domain.CatalogFailure
+import br.caio.delivery.app.domain.CatalogFailureKind
 import br.caio.delivery.app.domain.MenuItemInput
 import br.caio.delivery.dominio.Dinheiro
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -13,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -83,7 +85,34 @@ class RemoteRestaurantRepositoryTest {
                 }
             try {
                 val repository = RemoteRestaurantRepository(client, BASE_URL)
-                assertFailsWith<ServerResponseException> { repository.listRestaurants() }
+                val failure = assertFailsWith<CatalogFailure> { repository.listRestaurants() }
+                assertEquals(CatalogFailureKind.InvalidResponse, failure.kind)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun classifiesMalformedJsonAsInvalidResponse() =
+        runTest {
+            val client = mockClient { "{malformed" }
+            try {
+                val repository = RemoteRestaurantRepository(client, BASE_URL)
+                val failure = assertFailsWith<CatalogFailure> { repository.listRestaurants() }
+                assertEquals(CatalogFailureKind.InvalidResponse, failure.kind)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun classifiesDisconnectedSaveAsNoConnection() =
+        runTest {
+            val client = mockClient { throw IOException("Connection refused") }
+            try {
+                val repository = RemoteRestaurantRepository(client, BASE_URL)
+                val failure = assertFailsWith<CatalogFailure> { repository.saveRestaurant(null, "Bistrô") }
+                assertEquals(CatalogFailureKind.NoConnection, failure.kind)
             } finally {
                 client.close()
             }
