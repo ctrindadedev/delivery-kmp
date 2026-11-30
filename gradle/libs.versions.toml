@@ -1,4 +1,5 @@
 [versions]
+datastore = "1.1.1"
 kotlin          = "2.0.21"
 ktor            = "3.1.1"
 koin            = "4.0.0"
@@ -25,6 +26,7 @@ smiley4         = "5.2.0"
 schemaKenerator = "2.3.0"
 
 [libraries]
+datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }

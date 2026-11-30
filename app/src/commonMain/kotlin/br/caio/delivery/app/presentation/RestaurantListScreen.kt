@@ -98,6 +98,15 @@ private fun ColumnScope.RestaurantCatalog(
     state: RestaurantListUiState,
     actions: RestaurantListActions,
 ) {
+    if (state.offline) {
+        Text(
+            text = "Sem conexão. Mostrando o último catálogo salvo.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = actions.onRetry) { Text("Tentar novamente") }
+        Spacer(Modifier.height(12.dp))
+    }
+
     CampoTexto(
         value = state.query,
         onValueChange = actions.onQueryChange,

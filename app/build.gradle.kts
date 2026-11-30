@@ -45,6 +45,7 @@ kotlin {
             implementation(libs.material3.adaptive)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
+            implementation(libs.datastore.preferences.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
             implementation(libs.lifecycle.viewmodel.compose)

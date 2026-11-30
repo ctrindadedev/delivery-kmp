@@ -3,6 +3,7 @@ package br.caio.delivery.app.presentation
 import br.caio.delivery.app.data.InMemoryRestaurantRepository
 import br.caio.delivery.app.domain.CatalogFailure
 import br.caio.delivery.app.domain.CatalogFailureKind
+import br.caio.delivery.app.domain.CatalogSnapshot
 import br.caio.delivery.app.domain.RestaurantRepository
 import br.caio.delivery.app.runViewModelTest
 import br.caio.delivery.dominio.Restaurant
@@ -47,6 +48,8 @@ private class FailsFirstLoad(
     private val delegate: RestaurantRepository,
 ) : RestaurantRepository by delegate {
     private var firstLoad = true
+
+    override suspend fun loadCatalog(): CatalogSnapshot = CatalogSnapshot(listRestaurants())
 
     override suspend fun listRestaurants(): List<Restaurant> {
         if (firstLoad) {

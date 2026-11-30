@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.caio.delivery.app.domain.CatalogFailure
 import br.caio.delivery.app.domain.CatalogFailureKind
+import br.caio.delivery.app.domain.CatalogSnapshot
 import br.caio.delivery.app.domain.MenuItemInput
 import br.caio.delivery.app.domain.RestaurantRepository
 import br.caio.delivery.dominio.Dinheiro
@@ -35,6 +36,7 @@ data class RestaurantListUiState(
     val query: String = "",
     val selectedRestaurantId: RestaurantId? = null,
     val status: RestaurantListStatus = RestaurantListStatus.Loading,
+    val offline: Boolean = false,
 ) {
     val visibleRestaurants: List<Restaurant>
         get() {
@@ -66,7 +68,7 @@ class RestaurantListViewModel(
             viewModelScope.launch {
                 _uiState.update { it.copy(status = RestaurantListStatus.Loading) }
                 try {
-                    updateCatalog(repository.listRestaurants())
+                    updateCatalog(repository.loadCatalog())
                 } catch (failure: CatalogFailure) {
                     _uiState.update { it.copy(status = RestaurantListStatus.Error(failure.kind)) }
                 }
@@ -125,9 +127,10 @@ class RestaurantListViewModel(
         }
     }
 
-    private fun updateCatalog(restaurants: List<Restaurant>) {
+    private fun updateCatalog(snapshot: CatalogSnapshot) {
+        val restaurants = snapshot.restaurants
         val status = if (restaurants.isEmpty()) RestaurantListStatus.Empty else RestaurantListStatus.Success
-        _uiState.update { it.copy(restaurants = restaurants, status = status) }
+        _uiState.update { it.copy(restaurants = restaurants, status = status, offline = snapshot.offline) }
     }
 }
 
