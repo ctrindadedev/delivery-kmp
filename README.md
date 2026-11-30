@@ -275,6 +275,7 @@ O pipeline publica o APK Android e o JAR executável de desktop na seção
   - [ADR-0002: cache de cardápios num microsserviço Go](docs/decisoes/0002-cache-de-cardapios-em-go.md)
 - Proposta e escopo do MVP: [`docs/proposta.md`](docs/proposta.md)
 - Uso de IA no projeto: [`docs/uso-de-ia.md`](docs/uso-de-ia.md)
+- [Arquitetura do aplicativo](docs/arquitetura.md), com as camadas, o fluxo de dados e o cache offline.
 - Backlog: [GitHub Projects](https://github.com/users/IuryFredson/projects/2)
 - Vídeo da Sprint 0: [YouTube](https://youtu.be/2rv-AbaRumQ)
 - Licença: [MIT](LICENSE)

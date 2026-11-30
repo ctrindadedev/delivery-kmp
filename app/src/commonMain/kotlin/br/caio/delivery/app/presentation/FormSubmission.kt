@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CancellationException
+import br.caio.delivery.app.domain.CatalogFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -36,10 +36,8 @@ internal class FormSubmission(
         scope.launch {
             try {
                 action()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                error = "Não foi possível salvar. Tente novamente."
+            } catch (failure: CatalogFailure) {
+                error = failure.kind.saveMessage()
                 return@launch
             } finally {
                 saving = false

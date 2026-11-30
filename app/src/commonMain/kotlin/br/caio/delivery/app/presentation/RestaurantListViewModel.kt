@@ -2,6 +2,9 @@ package br.caio.delivery.app.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.caio.delivery.app.domain.CatalogFailure
+import br.caio.delivery.app.domain.CatalogFailureKind
+import br.caio.delivery.app.domain.CatalogSnapshot
 import br.caio.delivery.app.domain.MenuItemInput
 import br.caio.delivery.app.domain.RestaurantRepository
 import br.caio.delivery.dominio.Dinheiro
@@ -9,7 +12,6 @@ import br.caio.delivery.dominio.MenuItem
 import br.caio.delivery.dominio.MenuItemId
 import br.caio.delivery.dominio.Restaurant
 import br.caio.delivery.dominio.RestaurantId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +26,9 @@ sealed interface RestaurantListStatus {
 
     data object Success : RestaurantListStatus
 
-    data object Error : RestaurantListStatus
+    data class Error(
+        val kind: CatalogFailureKind,
+    ) : RestaurantListStatus
 }
 
 data class RestaurantListUiState(
@@ -32,6 +36,7 @@ data class RestaurantListUiState(
     val query: String = "",
     val selectedRestaurantId: RestaurantId? = null,
     val status: RestaurantListStatus = RestaurantListStatus.Loading,
+    val offline: Boolean = false,
 ) {
     val visibleRestaurants: List<Restaurant>
         get() {
@@ -63,11 +68,9 @@ class RestaurantListViewModel(
             viewModelScope.launch {
                 _uiState.update { it.copy(status = RestaurantListStatus.Loading) }
                 try {
-                    updateCatalog(repository.listRestaurants())
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    _uiState.update { it.copy(status = RestaurantListStatus.Error) }
+                    updateCatalog(repository.loadCatalog())
+                } catch (failure: CatalogFailure) {
+                    _uiState.update { it.copy(status = RestaurantListStatus.Error(failure.kind)) }
                 }
             }
     }
@@ -124,9 +127,10 @@ class RestaurantListViewModel(
         }
     }
 
-    private fun updateCatalog(restaurants: List<Restaurant>) {
+    private fun updateCatalog(snapshot: CatalogSnapshot) {
+        val restaurants = snapshot.restaurants
         val status = if (restaurants.isEmpty()) RestaurantListStatus.Empty else RestaurantListStatus.Success
-        _uiState.update { it.copy(restaurants = restaurants, status = status) }
+        _uiState.update { it.copy(restaurants = restaurants, status = status, offline = snapshot.offline) }
     }
 }
 

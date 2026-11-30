@@ -26,39 +26,45 @@ internal class RemoteRestaurantRepository(
     private val restaurantsUrl = "${baseUrl.trimEnd('/')}/restaurantes"
 
     override suspend fun listRestaurants(): List<Restaurant> =
-        pages<RestaurantResponse>(restaurantsUrl).map { restaurant ->
-            restaurant.toDomain(pages<MenuItemResponse>("$restaurantsUrl/${restaurant.id}/itens").map { it.toDomain() })
+        catalogRequest {
+            pages<RestaurantResponse>(restaurantsUrl).map { restaurant ->
+                val summary = restaurant.toDomain()
+                val menu = pages<MenuItemResponse>("$restaurantsUrl/${summary.id.value}/itens")
+                summary.copy(itens = menu.map { it.toDomain() })
+            }
         }
 
     override suspend fun saveRestaurant(
         restaurantId: RestaurantId?,
         name: String,
-    ): Restaurant {
-        val url = if (restaurantId == null) restaurantsUrl else "$restaurantsUrl/${restaurantId.value}"
-        val method = if (restaurantId == null) HttpMethod.Post else HttpMethod.Put
-        return client
-            .request(url) {
-                this.method = method
-                jsonBody(RestaurantRequest(name))
-            }.body<RestaurantResponse>()
-            .toDomain()
-    }
+    ): Restaurant =
+        catalogRequest {
+            val url = if (restaurantId == null) restaurantsUrl else "$restaurantsUrl/${restaurantId.value}"
+            val method = if (restaurantId == null) HttpMethod.Post else HttpMethod.Put
+            client
+                .request(url) {
+                    this.method = method
+                    jsonBody(RestaurantRequest(name))
+                }.body<RestaurantResponse>()
+                .toDomain()
+        }
 
     override suspend fun saveMenuItem(
         restaurantId: RestaurantId,
         menuItemId: MenuItemId?,
         item: MenuItemInput,
-    ): MenuItem {
-        val itemsUrl = "$restaurantsUrl/${restaurantId.value}/itens"
-        val url = if (menuItemId == null) itemsUrl else "$itemsUrl/${menuItemId.value}"
-        val method = if (menuItemId == null) HttpMethod.Post else HttpMethod.Put
-        return client
-            .request(url) {
-                this.method = method
-                jsonBody(MenuItemRequest(item.name, item.description, item.price.centavos, item.available))
-            }.body<MenuItemResponse>()
-            .toDomain()
-    }
+    ): MenuItem =
+        catalogRequest {
+            val itemsUrl = "$restaurantsUrl/${restaurantId.value}/itens"
+            val url = if (menuItemId == null) itemsUrl else "$itemsUrl/${menuItemId.value}"
+            val method = if (menuItemId == null) HttpMethod.Post else HttpMethod.Put
+            client
+                .request(url) {
+                    this.method = method
+                    jsonBody(MenuItemRequest(item.name, item.description, item.price.centavos, item.available))
+                }.body<MenuItemResponse>()
+                .toDomain()
+        }
 
     private suspend inline fun <reified T> pages(url: String): List<T> {
         val items = mutableListOf<T>()
